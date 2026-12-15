@@ -101,9 +101,9 @@ export default function LoginPage() {
         <p className="mt-4 text-center text-xs text-muted-foreground">
           Forgotten your password? Ask the school administrator to reset it.
         </p>
-        {import.meta.env.DEV && (
+        {(import.meta.env.DEV || import.meta.env.VITE_SHOW_DEMO_LOGIN === 'true') && (
           <p className="mt-3 rounded-md border border-dashed px-3 py-2 text-center text-xs text-muted-foreground">
-            Development data: sign in as <span className="font-medium text-foreground">admin</span> or a teacher's email name
+            Demo data: sign in as <span className="font-medium text-foreground">admin</span> or a teacher's email name
             (e.g. <span className="font-medium text-foreground">dhriti.nagarajan</span>). Demo password:{' '}
             <span className="font-medium text-foreground">School@2026</span>
           </p>
