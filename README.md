@@ -43,6 +43,8 @@ Components never call `fetch` directly; every request goes through a file in `sr
 
 The floating button (bottom right, or **Ctrl/⌘ + J**) opens the assistant on every page. It sends questions to `POST /api/v1/chat`; the backend model answers only from school records using predefined tools.
 
+Every conversation is saved on the server with its own ID. The clock icon in the panel opens **Chat history**: pick a chat to continue it where you left off, rename it or delete it. Each chat keeps its own context, also while another one is still being answered (`src/context/ChatContext.jsx`).
+
 When the assistant proposes a change (adding a student, updating a phone number, marking attendance…), the panel shows a confirmation card with the exact before → after values. Nothing is saved until you press **Confirm**; the change is then written to the audit log and the open pages refresh.
 
 ## Parent attendance warnings
