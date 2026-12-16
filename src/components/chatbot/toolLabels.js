@@ -13,6 +13,7 @@ export const TOOL_LABELS = {
   get_at_risk_students: 'Risk report',
   get_pending_fees: 'Fee records',
   get_student_fees: 'Fee records',
+  get_fee_structure: 'Fee structure',
   list_exams: 'Exam schedule',
   get_student_results: 'Exam results',
   get_top_students: 'Exam results',

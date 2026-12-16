@@ -41,23 +41,25 @@ export function UpcomingExams({ query }) {
           errorCompact
         >
           {(exams) => (
-            <ol className="space-y-3">
+            <ol className="space-y-1">
               {exams.map((e) => {
                 const d = parseDate(e.start_date)
                 return (
-                  <li key={e.exam_id} className="flex items-center gap-3">
-                    <span className="flex w-11 shrink-0 flex-col items-center rounded-md border py-1 leading-none">
-                      <span className="text-[10px] font-medium text-muted-foreground uppercase">
-                        {d.toLocaleString('en-IN', { month: 'short' })}
+                  <li key={e.exam_id}>
+                    <Link to="/examinations" className="-mx-2 flex items-center gap-3 rounded-lg px-2 py-1.5 transition-colors hover:bg-muted">
+                      <span className="flex w-11 shrink-0 flex-col items-center rounded-md border py-1 leading-none">
+                        <span className="text-[10px] font-medium text-muted-foreground uppercase">
+                          {d.toLocaleString('en-IN', { month: 'short' })}
+                        </span>
+                        <span className="mt-0.5 text-base font-semibold tabular-nums">{d.getDate()}</span>
                       </span>
-                      <span className="mt-0.5 text-base font-semibold tabular-nums">{d.getDate()}</span>
-                    </span>
-                    <span className="min-w-0">
-                      <span className="block truncate font-medium">{e.name}</span>
-                      <span className="block text-xs text-muted-foreground">
-                        Grades {e.applicable_grades} · until {formatDate(e.end_date)}
+                      <span className="min-w-0">
+                        <span className="block truncate font-medium">{e.name}</span>
+                        <span className="block text-xs text-muted-foreground">
+                          Grades {e.applicable_grades} · until {formatDate(e.end_date)}
+                        </span>
                       </span>
-                    </span>
+                    </Link>
                   </li>
                 )
               })}
@@ -121,6 +123,32 @@ const ACTIONS = {
   payment: 'recorded a payment on',
   reassign_teacher: 'reassigned the teacher of',
   create_schedule: 'created the fee schedule for',
+  change_plan: 'changed the payment plan of',
+}
+
+/** Where a change can be seen, or null when there is no page for it. */
+function activityLink({ entity, entity_id: id }) {
+  const [classId, date] = id.split(':')
+  if (/^S\d+$/.test(id)) return `/students/${id}${entity === 'fee' ? '?tab=fees' : ''}`
+  if (entity === 'teacher') return `/teachers/${id}`
+  if (entity === 'class') return `/classes/${id}`
+  if (entity === 'attendance' && date) return `/attendance?class_id=${classId}&date=${date}`
+  if (entity === 'fee') return '/fees?tab=history'
+  if (entity === 'fee_structure') return '/fees?tab=structure'
+  if (entity === 'feedback') return '/feedback'
+  return null
+}
+
+function ActivityTarget({ log }) {
+  const to = log.action === 'delete' ? null : activityLink(log)
+  const label = log.entity_id.replace(/^C(\d+)([A-Z]):/, (_, g, s) => `Class ${Number(g)}${s}, `)
+  return to ? (
+    <Link to={to} className="font-medium text-primary hover:underline">
+      {label}
+    </Link>
+  ) : (
+    <span className="font-medium">{label}</span>
+  )
 }
 
 export function RecentActivity({ query }) {
@@ -147,7 +175,7 @@ export function RecentActivity({ query }) {
                   <span className="mt-1.5 size-1.5 shrink-0 rounded-full bg-primary-muted" />
                   <p className="min-w-0 flex-1 leading-snug">
                     <span className="font-medium">{l.actor}</span> {ACTIONS[l.action] ?? l.action} {l.entity.replace('_', ' ')}{' '}
-                    <span className="font-medium">{l.entity_id.replace(/^C(\d+)([A-Z]):/, (_, g, s) => `Class ${Number(g)}${s}, `)}</span>
+                    <ActivityTarget log={l} />
                     {l.source === 'chatbot' && (
                       <Badge tone="primary" className="ml-2 align-middle">
                         via Assistant

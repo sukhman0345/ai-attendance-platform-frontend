@@ -2,12 +2,14 @@ import { School, Users } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { PageHeader } from '@/components/common/PageHeader'
 import { GradeSelect } from '@/components/common/Selects'
+import { clickableCard } from '@/components/common/StatCard'
 import { QueryState, TableSkeleton } from '@/components/common/States'
 import { Badge } from '@/components/ui/badge'
 import { Card } from '@/components/ui/card'
 import { Progress } from '@/components/ui/misc'
 import { useApi } from '@/hooks/useApi'
 import { useQueryParams } from '@/hooks/useQueryParams'
+import { cn } from '@/lib/utils'
 import { classService } from '@/services/classService'
 
 export default function ClassesPage() {
@@ -35,7 +37,7 @@ export default function ClassesPage() {
                     {classes
                       .filter((c) => c.grade === g)
                       .map((c) => (
-                        <Link key={c.class_id} to={`/classes/${c.class_id}`} className="rounded-xl border bg-surface p-4 transition-colors hover:border-input">
+                        <Link key={c.class_id} to={`/classes/${c.class_id}`} className={cn('rounded-xl border bg-surface p-4', clickableCard)}>
                           <div className="flex items-start justify-between gap-2">
                             <div>
                               <p className="font-semibold">{c.name}</p>

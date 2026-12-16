@@ -2,14 +2,17 @@ import { useEffect, useState } from 'react'
 import { FormAlert } from '@/components/common/FormAlert'
 import { BoundField, FormField, FormSection } from '@/components/common/FormField'
 import { ClassSelect } from '@/components/common/Selects'
+import { FeePlanPicker } from '@/components/fees/FeePlanPicker'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input, Select } from '@/components/ui/input'
 import { useDataVersion } from '@/context/DataVersionContext'
 import { useSession } from '@/context/SessionContext'
 import { useToast } from '@/context/ToastContext'
+import { useApi } from '@/hooks/useApi'
 import { cleanPayload, useForm } from '@/hooks/useForm'
-import { fullName } from '@/lib/utils'
+import { formatINR, fullName } from '@/lib/utils'
+import { feeService } from '@/services/feeService'
 import { studentService } from '@/services/studentService'
 
 const EMPTY_PARENT = { p_first_name: '', p_last_name: '', p_gender: 'Male', p_relation: 'Father', p_phone: '', p_email: '', p_address: '', p_city: 'Pune' }
@@ -22,7 +25,7 @@ function initialValues(student) {
   }
   return {
     first_name: '', last_name: '', gender: 'Female', date_of_birth: '', class_id: '', email: '', phone: '',
-    address: '', uses_transport: false, parent_mode: 'new', parent_id: '', ...EMPTY_PARENT,
+    address: '', uses_transport: false, fee_plan: 'quarterly', parent_mode: 'new', parent_id: '', ...EMPTY_PARENT,
   }
 }
 
@@ -35,6 +38,12 @@ export function StudentFormDialog({ open, onOpenChange, student, onSaved }) {
   const form = useForm(initialValues(student))
   const [touchedParent, setTouchedParent] = useState(false)
   const { values, field, errors } = form
+  const quote = useApi(
+    (signal) => feeService.quote({ class_id: values.class_id, uses_transport: values.uses_transport }, { signal }),
+    [values.class_id, values.uses_transport],
+    { enabled: open && !editing && Boolean(values.class_id), keepPrevious: false },
+  )
+  const planReady = editing || Boolean(quote.data?.plans.find((p) => p.plan === values.fee_plan)?.available)
 
   useEffect(() => {
     if (open) {
@@ -70,6 +79,7 @@ export function StudentFormDialog({ open, onOpenChange, student, onSaved }) {
           class_id: v.class_id, email: v.email, phone: v.phone, address: v.address,
         })
         base.uses_transport = v.uses_transport
+        base.fee_plan = v.fee_plan
         if (v.parent_mode === 'existing') base.parent_id = v.parent_id.trim().toUpperCase()
         else {
           base.parent = cleanPayload({
@@ -186,12 +196,36 @@ export function StudentFormDialog({ open, onOpenChange, student, onSaved }) {
                 )}
               </FormSection>
             )}
+
+            {!editing && (
+              <FormSection title="Fees">
+                {!values.class_id ? (
+                  <p className="text-muted-foreground">Select a class to see its fees.</p>
+                ) : quote.error ? (
+                  <FormAlert message={quote.error.message} />
+                ) : quote.data && !quote.data.configured ? (
+                  <FormAlert
+                    message={`No ${quote.data.missing.join(' or ').toLowerCase()} fee is set for grade ${quote.data.grade}. Set it in Fees & Payments → Fee structure, then admit the student.`}
+                  />
+                ) : quote.data ? (
+                  <>
+                    <p className="text-[13px] text-muted-foreground">
+                      {quote.data.charges.map((c) => `${c.fee_type} ${formatINR(c.quarterly_amount)} per quarter`).join(' · ')} ·{' '}
+                      {formatINR(quote.data.annual_total)} per year. Only instalments due from today on are billed.
+                    </p>
+                    <FeePlanPicker plans={quote.data.plans} value={values.fee_plan} onChange={(v) => form.setValue('fee_plan', v)} />
+                  </>
+                ) : (
+                  <p className="text-muted-foreground">Loading fees…</p>
+                )}
+              </FormSection>
+            )}
           </DialogBody>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
               Cancel
             </Button>
-            <Button type="submit" disabled={form.submitting}>
+            <Button type="submit" disabled={form.submitting || !planReady}>
               {form.submitting ? 'Saving…' : editing ? 'Save changes' : 'Admit student'}
             </Button>
           </DialogFooter>

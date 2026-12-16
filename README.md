@@ -47,6 +47,8 @@ When the assistant proposes a change (adding a student, updating a phone number,
 
 ## Parent attendance warnings
 
+Fees: **Fees & Payments → Fee structure** holds the amounts per grade, used by the admission form and the assistant. The small button above the assistant sends feedback; admins review it under **Operations → Feedback**.
+
 **Operations → Parent warnings** (`/attendance/warnings`) is the daily review list: students below 75% attendance whose parent can be emailed, rebuilt from the records each time the page opens. Students who dropped below on the latest school day are marked **New**, and the bell shows how many are waiting.
 
 - **Sending:** nothing is sent automatically. Preview a single email, or tick several students and choose **Review & send**. The dialog lists every recipient before anything goes out.

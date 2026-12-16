@@ -23,7 +23,7 @@ export default function ExaminationsPage() {
     <>
       <PageHeader title="Examinations" description="Assessment schedule for the academic year" />
       <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-3">
-        <StatCard label="Completed" icon={ClipboardList} tone="neutral" loading={!exams} value={exams?.filter((e) => e.status === 'completed').length} hint="Results available" />
+        <StatCard label="Completed" icon={ClipboardList} tone="neutral" loading={!exams} value={exams?.filter((e) => e.status === 'completed').length} hint="Results available" to="/results" />
         <StatCard label="Scheduled" icon={CalendarClock} loading={!exams} value={exams?.filter((e) => e.status === 'scheduled').length} hint="Rest of the year" />
         <StatCard
           className="col-span-2 lg:col-span-1"

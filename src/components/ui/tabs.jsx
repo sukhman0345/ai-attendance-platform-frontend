@@ -6,7 +6,7 @@ export const Tabs = T.Root
 export function TabsList({ className, ...props }) {
   return (
     <T.List
-      className={cn('flex max-w-full items-center gap-1 overflow-x-auto border-b scrollbar-thin', className)}
+      className={cn('flex max-w-full items-center gap-1 overflow-x-auto overflow-y-hidden border-b scrollbar-thin', className)}
       {...props}
     />
   )

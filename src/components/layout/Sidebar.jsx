@@ -1,6 +1,7 @@
 import { PanelLeftClose, PanelLeftOpen } from 'lucide-react'
 import { NavLink } from 'react-router-dom'
 import { Tooltip } from '@/components/ui/tooltip'
+import { useSession } from '@/context/SessionContext'
 import { cn } from '@/lib/utils'
 import { Brand } from './Brand'
 import { NAV_SECTIONS, SETTINGS_ITEM } from './navigation'
@@ -34,6 +35,7 @@ function NavItem({ item, collapsed, onNavigate }) {
 }
 
 export function SidebarNav({ collapsed = false, onNavigate }) {
+  const { isAdmin } = useSession()
   return (
     <nav aria-label="Main" className="flex flex-1 flex-col overflow-y-auto px-3 py-3 scrollbar-thin">
       {NAV_SECTIONS.map((section, i) => (
@@ -44,7 +46,7 @@ export function SidebarNav({ collapsed = false, onNavigate }) {
             </p>
           )}
           <div className="space-y-0.5">
-            {section.items.map((item) => (
+            {section.items.filter((item) => isAdmin || !item.adminOnly).map((item) => (
               <NavItem key={item.to} item={item} collapsed={collapsed} onNavigate={onNavigate} />
             ))}
           </div>

@@ -82,6 +82,13 @@ export function ChatProvider({ children }) {
           const known = new Set(Object.keys(c.actions))
           const actions = { ...c.actions }
           const fresh = []
+          // The server lists every open action; one that is gone was corrected by a newer one, or is too old.
+          const open = new Set(res.pending_actions.map((a) => a.action_id))
+          for (const a of Object.values(actions)) {
+            if (a.state === 'pending' && !a.busy && !open.has(a.action_id)) {
+              actions[a.action_id] = { ...a, state: new Date(a.expires_at) < new Date() ? 'expired' : 'replaced' }
+            }
+          }
           for (const a of res.pending_actions) {
             if (!known.has(a.action_id)) fresh.push(a.action_id)
             actions[a.action_id] = { ...actions[a.action_id], ...a, state: actions[a.action_id]?.state ?? 'pending' }
