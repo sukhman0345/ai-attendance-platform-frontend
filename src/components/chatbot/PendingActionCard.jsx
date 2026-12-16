@@ -1,4 +1,4 @@
-import { Ban, Check, CircleCheck, CircleX, Clock, ShieldCheck } from 'lucide-react'
+import { Ban, Check, CircleAlert, CircleCheck, CircleX, Clock, ShieldCheck } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { EmailPreview } from '@/components/notifications/EmailPreview'
 import { cn, formatINR } from '@/lib/utils'
@@ -12,6 +12,7 @@ const STATES = {
   rejected: { icon: Ban, text: 'Cancelled', className: 'text-muted-foreground' },
   failed: { icon: CircleX, text: 'Not saved', className: 'text-danger' },
   replaced: { icon: Ban, text: 'Replaced by a newer version', className: 'text-muted-foreground' },
+  started: { icon: CircleAlert, text: 'Interrupted: check the record before trying again', className: 'text-warning' },
   expired: { icon: Clock, text: 'Expired', className: 'text-muted-foreground' },
 }
 
