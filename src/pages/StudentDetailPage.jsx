@@ -5,9 +5,12 @@ import { AttendanceTrendChart } from '@/components/charts/Charts'
 import { ConfirmDialog } from '@/components/common/ConfirmDialog'
 import { InfoList } from '@/components/common/InfoList'
 import { PageHeader } from '@/components/common/PageHeader'
+import { clickableCard } from '@/components/common/StatCard'
 import { EmptyState, ErrorState, QueryState, TableSkeleton } from '@/components/common/States'
 import { AttendancePct, FeeStatusBadge, GradeBadge, StatusBadge } from '@/components/common/StatusBadge'
+import { PLAN_NAMES } from '@/components/fees/FeePlanPicker'
 import { PaymentDialog } from '@/components/fees/PaymentDialog'
+import { PlanDialog } from '@/components/fees/PlanDialog'
 import { ParentEmailDialog } from '@/components/notifications/ParentEmailDialog'
 import { StudentFormDialog } from '@/components/students/StudentFormDialog'
 import { Badge } from '@/components/ui/badge'
@@ -20,7 +23,8 @@ import { useDataVersion } from '@/context/DataVersionContext'
 import { useSession } from '@/context/SessionContext'
 import { useToast } from '@/context/ToastContext'
 import { useApi } from '@/hooks/useApi'
-import { classLabel, formatDate, formatDateTime, formatINR, formatPct, fullName, toISODate } from '@/lib/utils'
+import { useQueryParams } from '@/hooks/useQueryParams'
+import { classLabel, cn, formatDate, formatDateTime, formatINR, formatPct, fullName, toISODate } from '@/lib/utils'
 import { notificationService } from '@/services/notificationService'
 import { studentService } from '@/services/studentService'
 
@@ -29,6 +33,8 @@ export default function StudentDetailPage() {
   const { isAdmin } = useSession()
   const { bump } = useDataVersion()
   const toast = useToast()
+  const [q, setQ] = useQueryParams({ tab: 'overview' })
+  const openTab = (tab) => setQ({ tab })
   const [editing, setEditing] = useState(false)
   const [deactivating, setDeactivating] = useState(false)
   const [emailing, setEmailing] = useState(false)
@@ -82,17 +88,18 @@ export default function StudentDetailPage() {
       />
 
       <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-4">
-        <MiniStat label="Attendance" value={<AttendancePct value={p.attendance.attendance_pct} />} hint={`${p.attendance.present + p.attendance.late} of ${p.attendance.total_days} days`} />
-        <MiniStat label="Days absent" value={p.attendance.absent + p.attendance.excused} hint={`${p.attendance.excused} excused`} />
+        <MiniStat onClick={() => openTab('attendance')} label="Attendance" value={<AttendancePct value={p.attendance.attendance_pct} />} hint={`${p.attendance.present + p.attendance.late} of ${p.attendance.total_days} days`} />
+        <MiniStat onClick={() => openTab('attendance')} label="Days absent" value={p.attendance.absent + p.attendance.excused} hint={`${p.attendance.excused} excused`} />
         <MiniStat
+          onClick={() => openTab('fees')}
           label="Fees outstanding"
           value={<span className={p.fees.overdue_amount ? 'text-danger' : ''}>{formatINR(p.fees.outstanding)}</span>}
           hint={p.fees.overdue_amount ? `${formatINR(p.fees.overdue_amount)} overdue` : 'Nothing overdue'}
         />
-        <MiniStat label="Latest exam" value={formatPct(p.latest_exam_percentage)} hint={p.latest_exam ?? 'No results yet'} />
+        <MiniStat onClick={() => openTab('results')} label="Latest exam" value={formatPct(p.latest_exam_percentage)} hint={p.latest_exam ?? 'No results yet'} />
       </div>
 
-      <Tabs defaultValue="overview">
+      <Tabs value={q.tab} onValueChange={openTab}>
         <TabsList>
           <TabsTrigger value="overview">Overview</TabsTrigger>
           <TabsTrigger value="attendance">Attendance</TabsTrigger>
@@ -106,7 +113,7 @@ export default function StudentDetailPage() {
           <AttendanceTab studentId={s.student_id} />
         </TabsContent>
         <TabsContent value="fees">
-          <FeesTab studentId={s.student_id} name={name} />
+          <FeesTab student={s} name={name} />
         </TabsContent>
         <TabsContent value="results">
           <ResultsTab studentId={s.student_id} />
@@ -136,13 +143,14 @@ export default function StudentDetailPage() {
   )
 }
 
-function MiniStat({ label, value, hint }) {
+/** A key figure; pressing it opens the tab with the records behind it. */
+function MiniStat({ label, value, hint, onClick }) {
   return (
-    <div className="rounded-xl border bg-surface px-4 py-3">
-      <p className="text-xs text-muted-foreground">{label}</p>
-      <p className="mt-1 text-lg font-semibold tracking-tight tabular-nums">{value}</p>
-      <p className="mt-0.5 truncate text-xs text-muted-foreground">{hint}</p>
-    </div>
+    <button type="button" onClick={onClick} className={cn('min-w-0 rounded-xl border bg-surface px-4 py-3 text-left', clickableCard)}>
+      <span className="block text-xs text-muted-foreground">{label}</span>
+      <span className="mt-1 block text-lg font-semibold tracking-tight tabular-nums">{value}</span>
+      <span className="mt-0.5 block truncate text-xs text-muted-foreground">{hint}</span>
+    </button>
   )
 }
 
@@ -345,69 +353,131 @@ function AttendanceTab({ studentId }) {
   )
 }
 
-function FeesTab({ studentId, name }) {
+function FeesTab({ student, name }) {
+  const studentId = student.student_id
   const { isAdmin } = useSession()
   const [paying, setPaying] = useState(null)
+  const [planning, setPlanning] = useState(false)
   const query = useApi((signal) => studentService.fees(studentId, { signal }), [studentId])
   const today = toISODate(new Date())
   return (
     <QueryState query={query} skeleton={<Card><TableSkeleton /></Card>} isEmpty={(d) => !d.fees.length} empty={{ icon: Wallet, title: 'No fee records' }}>
-      {(d) => (
-        <Card>
-          <CardHeader>
-            <div className="min-w-0 flex-1">
-              <CardTitle>Fee instalments</CardTitle>
-              <CardDescription>
-                {formatINR(d.overview.total_paid)} paid of {formatINR(d.overview.total_due)}
-                {d.overview.overdue_amount > 0 && <span className="text-danger"> · {formatINR(d.overview.overdue_amount)} overdue</span>}
-              </CardDescription>
-              <Progress value={(d.overview.total_paid / d.overview.total_due) * 100} className="mt-3 max-w-sm" />
-            </div>
-          </CardHeader>
-          <Table>
-            <THead>
-              <TR>
-                <TH>Term</TH>
-                <TH>Type</TH>
-                <TH>Due date</TH>
-                <TH className="text-right">Amount</TH>
-                <TH className="text-right">Paid</TH>
-                <TH>Status</TH>
-                <TH className="max-md:hidden">Receipt</TH>
-                {isAdmin && <TH />}
-              </TR>
-            </THead>
-            <TBody>
-              {d.fees.map((f) => (
-                <TR key={f.fee_id}>
-                  <TD className="font-medium">{f.term}</TD>
-                  <TD>{f.fee_type}</TD>
-                  <TD className="tabular-nums">{formatDate(f.due_date)}</TD>
-                  <TD className="text-right tabular-nums">{formatINR(f.amount_due)}</TD>
-                  <TD className="text-right tabular-nums">{formatINR(f.amount_paid)}</TD>
-                  <TD>
-                    <FeeStatusBadge fee={f} today={today} />
-                  </TD>
-                  <TD className="text-muted-foreground max-md:hidden">
-                    {f.receipt_no ? `${f.receipt_no} · ${f.payment_mode}` : '—'}
-                  </TD>
-                  {isAdmin && (
-                    <TD className="text-right">
-                      {f.status !== 'paid' && (
-                        <Button size="sm" variant="outline" onClick={() => setPaying(f)}>
-                          Record payment
-                        </Button>
+      {(d) => {
+        const plan = d.fees.find((f) => f.status === 'pending' && f.due_date >= today)?.plan
+        return (
+          <>
+            <Card>
+              <CardHeader className="flex-col sm:flex-row">
+                <div className="w-full min-w-0 flex-1">
+                  <CardTitle className="flex items-center gap-2">
+                    Fee instalments {plan && <Badge tone="primary">{PLAN_NAMES[plan]}</Badge>}
+                  </CardTitle>
+                  <CardDescription>
+                    {formatINR(d.overview.total_paid)} paid of {formatINR(d.overview.total_due)}
+                    {d.overview.overdue_amount > 0 && <span className="text-danger"> · {formatINR(d.overview.overdue_amount)} overdue</span>}
+                  </CardDescription>
+                  <Progress value={(d.overview.total_paid / d.overview.total_due) * 100} className="mt-3 max-w-sm" />
+                </div>
+                {isAdmin && (
+                  <div className="flex flex-wrap gap-2">
+                    {plan && (
+                      <Button size="sm" variant="outline" onClick={() => setPlanning(true)}>
+                        Change plan
+                      </Button>
+                    )}
+                    {d.overview.outstanding > 0 && (
+                      <Button size="sm" onClick={() => setPaying(d)}>
+                        Record payment
+                      </Button>
+                    )}
+                  </div>
+                )}
+              </CardHeader>
+              <Table>
+                <THead>
+                  <TR>
+                    <TH>Term</TH>
+                    <TH>Type</TH>
+                    <TH>Due date</TH>
+                    <TH className="text-right">Amount</TH>
+                    <TH className="text-right">Paid</TH>
+                    <TH>Status</TH>
+                    <TH className="max-md:hidden">Receipt</TH>
+                    {isAdmin && <TH />}
+                  </TR>
+                </THead>
+                <TBody>
+                  {d.fees.map((f) => (
+                    <TR key={f.fee_id}>
+                      <TD className="font-medium">{f.term}</TD>
+                      <TD>{f.fee_type}</TD>
+                      <TD className="tabular-nums">{formatDate(f.due_date)}</TD>
+                      <TD className="text-right tabular-nums">{formatINR(f.amount_due)}</TD>
+                      <TD className="text-right tabular-nums">{formatINR(f.amount_paid)}</TD>
+                      <TD>
+                        <FeeStatusBadge fee={f} today={today} />
+                      </TD>
+                      <TD className="text-muted-foreground max-md:hidden">
+                        {f.receipt_no ? `${f.receipt_no} · ${f.payment_mode}` : '—'}
+                      </TD>
+                      {isAdmin && (
+                        <TD className="text-right">
+                          {f.status !== 'paid' && (
+                            <Button size="sm" variant="outline" onClick={() => setPaying(f)}>
+                              Pay this
+                            </Button>
+                          )}
+                        </TD>
                       )}
-                    </TD>
-                  )}
-                </TR>
-              ))}
-            </TBody>
-          </Table>
-          <PaymentDialog fee={paying} studentName={name} open={Boolean(paying)} onOpenChange={(o) => !o && setPaying(null)} />
-        </Card>
-      )}
+                    </TR>
+                  ))}
+                </TBody>
+              </Table>
+              <PaymentDialog target={paying} studentName={name} open={Boolean(paying)} onOpenChange={(o) => !o && setPaying(null)} />
+              <PlanDialog student={student} studentName={name} current={plan} open={planning} onOpenChange={setPlanning} />
+            </Card>
+            <PaymentsCard payments={d.payments} fees={d.fees} />
+          </>
+        )
+      }}
     </QueryState>
+  )
+}
+
+function PaymentsCard({ payments, fees }) {
+  if (!payments.length) return null
+  const termOf = Object.fromEntries(fees.map((f) => [f.fee_id, `${f.term} · ${f.fee_type}`]))
+  return (
+    <Card className="mt-4">
+      <CardHeader>
+        <div>
+          <CardTitle>Payments received</CardTitle>
+          <CardDescription>Newest first</CardDescription>
+        </div>
+      </CardHeader>
+      <Table>
+        <THead>
+          <TR>
+            <TH>Date</TH>
+            <TH>For</TH>
+            <TH className="text-right">Amount</TH>
+            <TH>Method</TH>
+            <TH className="max-md:hidden">Receipt</TH>
+          </TR>
+        </THead>
+        <TBody>
+          {payments.map((p) => (
+            <TR key={p.payment_id}>
+              <TD className="tabular-nums">{formatDate(p.paid_date)}</TD>
+              <TD>{termOf[p.fee_id]}</TD>
+              <TD className="text-right tabular-nums">{formatINR(p.amount)}</TD>
+              <TD>{p.payment_mode}</TD>
+              <TD className="text-muted-foreground max-md:hidden">{p.receipt_no}</TD>
+            </TR>
+          ))}
+        </TBody>
+      </Table>
+    </Card>
   )
 }
 

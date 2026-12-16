@@ -1,21 +1,23 @@
 import { Ban, Check, CircleCheck, CircleX, Clock, ShieldCheck } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { EmailPreview } from '@/components/notifications/EmailPreview'
-import { cn } from '@/lib/utils'
+import { cn, formatINR } from '@/lib/utils'
 
-const FIELD_LABELS = { amount_paid: 'Amount paid', class_id: 'Class', date_of_birth: 'Date of birth', uses_transport: 'Transport' }
+const FIELD_LABELS = { amount_paid: 'Amount paid', class_id: 'Class', date_of_birth: 'Date of birth', uses_transport: 'Transport', quarterly_amount: 'Per quarter', monthly_amount: 'Per month' }
 const label = (k) => FIELD_LABELS[k] ?? k.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase())
-const show = (v) => (v === null || v === undefined || v === '' ? '—' : String(v))
+const show = (v, field) => (v === null || v === undefined || v === '' ? '—' : field.endsWith('_amount') ? formatINR(v) : String(v))
 
 const STATES = {
   executed: { icon: CircleCheck, text: 'Done', className: 'text-success' },
   rejected: { icon: Ban, text: 'Cancelled', className: 'text-muted-foreground' },
   failed: { icon: CircleX, text: 'Not saved', className: 'text-danger' },
+  replaced: { icon: Ban, text: 'Replaced by a newer version', className: 'text-muted-foreground' },
   expired: { icon: Clock, text: 'Expired', className: 'text-muted-foreground' },
 }
 
 export function PendingActionCard({ action, onDecide }) {
   const changes = action.preview?.changes
+  const details = action.preview?.details
   const exceptions = action.preview?.exceptions
   const email = action.preview?.email
   const done = STATES[action.state]
@@ -29,15 +31,26 @@ export function PendingActionCard({ action, onDecide }) {
         </div>
       </div>
 
+      {details && (
+        <dl className="mx-3 mt-2.5 divide-y rounded-md border text-[12.5px]">
+          {Object.entries(details).map(([name, value]) => (
+            <div key={name} className="grid grid-cols-[minmax(0,0.6fr)_minmax(0,1fr)] gap-2 px-2.5 py-1.5">
+              <dt className="text-muted-foreground">{name}</dt>
+              <dd className="min-w-0 font-medium break-words">{value}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+
       {changes && Object.keys(changes).length > 0 && (
         <dl className="mx-3 mt-2.5 divide-y rounded-md border text-[12.5px]">
           {Object.entries(changes).map(([field, [from, to]]) => (
             <div key={field} className="grid grid-cols-[minmax(0,0.8fr)_minmax(0,1fr)] gap-2 px-2.5 py-1.5">
               <dt className="text-muted-foreground">{label(field)}</dt>
               <dd className="min-w-0 break-words">
-                <span className="text-muted-foreground line-through decoration-muted-foreground/50">{show(from)}</span>
+                <span className="text-muted-foreground line-through decoration-muted-foreground/50">{show(from, field)}</span>
                 <span className="px-1 text-muted-foreground">→</span>
-                <span className="font-medium">{show(to)}</span>
+                <span className="font-medium">{show(to, field)}</span>
               </dd>
             </div>
           ))}

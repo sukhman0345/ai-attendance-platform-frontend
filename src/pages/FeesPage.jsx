@@ -10,6 +10,7 @@ import { StatCard } from '@/components/common/StatCard'
 import { QueryState, TableSkeleton } from '@/components/common/States'
 import { FeeStatusBadge } from '@/components/common/StatusBadge'
 import { ChartSkeleton } from '@/components/dashboard/DashboardCards'
+import { FeeStructureTable } from '@/components/fees/FeeStructureTable'
 import { PaymentDialog } from '@/components/fees/PaymentDialog'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -33,13 +34,13 @@ export default function FeesPage() {
 
   return (
     <>
-      <PageHeader title="Fees & Payments" description={c ? `Academic year ${c.academic_year} · quarterly instalments` : 'Fee records'} />
+      <PageHeader title="Fees & Payments" description={c ? `Academic year ${c.academic_year}` : 'Fee records'} />
 
       <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StatCard label="Total billed" icon={Receipt} tone="neutral" loading={!c} value={c && formatINR(c.total_due)} hint="Tuition and transport" />
-        <StatCard label="Collected" icon={Wallet} loading={!c} value={c && formatINR(c.collected)} hint={c && `${formatPct(c.collection_pct)} of billed`} />
-        <StatCard label="Outstanding" icon={IndianRupee} tone="info" loading={!c} value={c && formatINR(c.outstanding)} hint="Includes instalments not yet due" />
-        <StatCard label="Overdue" icon={CircleAlert} tone="danger" loading={!c} value={c && formatINR(c.overdue)} hint="Past the due date" />
+        <StatCard label="Total billed" icon={Receipt} tone="neutral" loading={!c} value={c && formatINR(c.total_due)} hint="Tuition and transport" to="/fees?tab=all" />
+        <StatCard label="Collected" icon={Wallet} loading={!c} value={c && formatINR(c.collected)} hint={c && `${formatPct(c.collection_pct)} of billed`} to="/fees?tab=history" />
+        <StatCard label="Outstanding" icon={IndianRupee} tone="info" loading={!c} value={c && formatINR(c.outstanding)} hint="Includes instalments not yet due" to="/fees?tab=all&status=unpaid" />
+        <StatCard label="Overdue" icon={CircleAlert} tone="danger" loading={!c} value={c && formatINR(c.overdue)} hint="Past the due date" to="/fees?tab=overdue" />
       </div>
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
@@ -50,15 +51,17 @@ export default function FeesPage() {
                 <TabsTrigger value="overdue">Overdue</TabsTrigger>
                 <TabsTrigger value="all">All instalments</TabsTrigger>
                 <TabsTrigger value="history">Payment history</TabsTrigger>
+                <TabsTrigger value="structure">Fee structure</TabsTrigger>
               </TabsList>
             </div>
             <div className="flex flex-wrap gap-2 px-5 pt-3">
               <GradeSelect value={q.grade} onChange={(v) => setQ({ grade: v, class_id: '', offset: 0 })} className="w-36" aria-label="Grade" />
-              <ClassSelect value={q.class_id} grade={q.grade} onChange={(v) => setQ({ class_id: v, offset: 0 })} className="w-40" aria-label="Class" />
+              {q.tab !== 'structure' && <ClassSelect value={q.class_id} grade={q.grade} onChange={(v) => setQ({ class_id: v, offset: 0 })} className="w-40" aria-label="Class" />}
               {q.tab === 'all' && (
                 <>
                   <Select value={q.status} onChange={(e) => setQ({ status: e.target.value, offset: 0 })} className="w-32" aria-label="Status">
                     <option value="">Any status</option>
+                    <option value="unpaid">Unpaid</option>
                     <option value="paid">Paid</option>
                     <option value="partial">Partial</option>
                     <option value="pending">Pending</option>
@@ -80,6 +83,9 @@ export default function FeesPage() {
             </TabsContent>
             <TabsContent value="history" className="pt-3">
               <HistoryTable q={q} setQ={setQ} />
+            </TabsContent>
+            <TabsContent value="structure" className="pt-3">
+              <FeeStructureTable grade={q.grade} />
             </TabsContent>
           </Tabs>
         </Card>
@@ -234,7 +240,7 @@ function InstalmentTable({ q, setQ }) {
             </TBody>
           </Table>
           <Pagination total={page.total} limit={LIMIT} offset={q.offset} onChange={(offset) => setQ({ offset })} />
-          <PaymentDialog fee={paying} studentName={paying?.student_name} open={Boolean(paying)} onOpenChange={(o) => !o && setPaying(null)} />
+          <PaymentDialog target={paying} studentName={paying?.student_name} open={Boolean(paying)} onOpenChange={(o) => !o && setPaying(null)} />
         </>
       )}
     </QueryState>
@@ -243,7 +249,7 @@ function InstalmentTable({ q, setQ }) {
 
 function HistoryTable({ q, setQ }) {
   const query = useApi(
-    (signal) => feeService.list({ grade: q.grade, class_id: q.class_id, sort: 'recent_payment', limit: LIMIT, offset: q.offset }, { signal }),
+    (signal) => feeService.payments({ grade: q.grade, class_id: q.class_id, limit: LIMIT, offset: q.offset }, { signal }),
     [q.grade, q.class_id, q.offset],
   )
   return (
@@ -257,13 +263,13 @@ function HistoryTable({ q, setQ }) {
                 <TH>Student</TH>
                 <TH className="max-md:hidden">Instalment</TH>
                 <TH className="text-right">Amount</TH>
-                <TH className="max-lg:hidden">Mode</TH>
+                <TH className="max-lg:hidden">Method</TH>
                 <TH className="max-lg:hidden">Receipt</TH>
               </TR>
             </THead>
             <TBody>
               {page.items.map((f) => (
-                <TR key={f.fee_id}>
+                <TR key={f.payment_id}>
                   <TD className="tabular-nums">{formatDate(f.paid_date)}</TD>
                   <TD>
                     <Link to={`/students/${f.student_id}`} className="font-medium hover:text-primary">
@@ -273,7 +279,7 @@ function HistoryTable({ q, setQ }) {
                   <TD className="max-md:hidden">
                     {f.term} · {f.fee_type}
                   </TD>
-                  <TD className="text-right tabular-nums">{formatINR(f.amount_paid)}</TD>
+                  <TD className="text-right tabular-nums">{formatINR(f.amount)}</TD>
                   <TD className="max-lg:hidden">{f.payment_mode}</TD>
                   <TD className="text-muted-foreground max-lg:hidden">{f.receipt_no}</TD>
                 </TR>

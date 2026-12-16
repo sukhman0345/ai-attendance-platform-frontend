@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Outlet, useLocation, useMatches } from 'react-router-dom'
 import { ChatWidget } from '@/components/chatbot/ChatWidget'
+import { FeedbackWidget } from '@/components/feedback/FeedbackWidget'
 import { Brand } from '@/components/layout/Brand'
 import { Header } from '@/components/layout/Header'
 import { Sidebar, SidebarNav } from '@/components/layout/Sidebar'
@@ -41,11 +42,12 @@ export function AppLayout() {
 
       <div className="flex min-w-0 flex-1 flex-col">
         <Header title={title} onOpenMenu={() => setMobileOpen(true)} />
-        <main id="main" className="mx-auto w-full min-w-0 max-w-[1400px] flex-1 px-4 py-5 pb-24 sm:px-6 sm:py-6">
+        <main id="main" className="mx-auto w-full min-w-0 max-w-[1400px] flex-1 px-4 py-5 pb-36 sm:px-6 sm:pt-6">
           <Outlet />
         </main>
       </div>
 
+      <FeedbackWidget pageTitle={title} />
       <ChatWidget />
     </div>
   )

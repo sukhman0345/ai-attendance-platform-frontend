@@ -29,6 +29,7 @@ export default function AttendancePage() {
   const summary = useApi((signal) => dashboardService.summary({ signal }), [])
   const overview = useApi((signal) => attendanceService.classOverview({ grade: q.grade }, { signal }), [q.grade])
   const s = summary.data
+  const lowest = overview.data?.reduce((a, b) => (a.attendance_pct < b.attendance_pct ? a : b))
 
   return (
     <>
@@ -36,15 +37,16 @@ export default function AttendancePage() {
 
       <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatCard label="Latest day" icon={CalendarCheck} loading={!s} value={s && formatPct(s.latest_day_attendance_pct)} hint={s && formatLongDate(s.latest_attendance_date)} />
-        <StatCard label="Term average" icon={ClipboardList} tone="info" loading={!s} value={s && formatPct(s.overall_attendance_pct)} hint="All marked school days" />
+        <StatCard label="Term average" icon={ClipboardList} tone="info" loading={!s} value={s && formatPct(s.overall_attendance_pct)} hint="All marked school days" to="/reports?tab=classes" />
         <StatCard label={`Below ${s?.attendance_threshold ?? 75}%`} icon={TrendingDown} tone="danger" loading={!s} value={s && formatNumber(s.students_below_attendance_threshold)} hint="Students needing follow-up" to="/reports?tab=low" />
         <StatCard
           label="Lowest class"
           icon={TrendingDown}
           tone="warning"
           loading={!overview.data}
-          value={overview.data && classLabel(overview.data.reduce((a, b) => (a.attendance_pct < b.attendance_pct ? a : b)).class_id, true)}
-          hint={overview.data && formatPct(Math.min(...overview.data.map((c) => c.attendance_pct)))}
+          value={lowest && classLabel(lowest.class_id, true)}
+          hint={lowest && formatPct(lowest.attendance_pct)}
+          to={lowest && `/classes/${lowest.class_id}`}
         />
       </div>
 

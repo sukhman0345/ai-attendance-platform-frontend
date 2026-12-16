@@ -1,6 +1,6 @@
 import {
-  Award, CalendarCheck, CalendarDays, ChartColumn, ClipboardList, LayoutDashboard, MailWarning, School, Settings,
-  UserRound, Users, Wallet,
+  Award, CalendarCheck, CalendarDays, ChartColumn, ClipboardList, LayoutDashboard, MailWarning, MessageSquareText, School,
+  Settings, UserRound, Users, Wallet,
 } from 'lucide-react'
 
 export const NAV_SECTIONS = [
@@ -28,6 +28,7 @@ export const NAV_SECTIONS = [
       { to: '/attendance/warnings', label: 'Parent warnings', icon: MailWarning },
       { to: '/fees', label: 'Fees & Payments', icon: Wallet },
       { to: '/reports', label: 'Reports', icon: ChartColumn },
+      { to: '/feedback', label: 'Feedback', icon: MessageSquareText, adminOnly: true },
     ],
   },
 ]

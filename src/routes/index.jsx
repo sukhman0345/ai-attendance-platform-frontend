@@ -28,6 +28,7 @@ const appRoutes = [
   { path: 'results', element: page(() => import('@/pages/ResultsPage')), handle: { title: 'Results' } },
   { path: 'timetable', element: page(() => import('@/pages/TimetablePage')), handle: { title: 'Timetable' } },
   { path: 'reports', element: page(() => import('@/pages/ReportsPage')), handle: { title: 'Reports' } },
+  { path: 'feedback', element: page(() => import('@/pages/FeedbackPage')), handle: { title: 'Feedback' } },
   { path: 'settings', element: page(() => import('@/pages/SettingsPage')), handle: { title: 'Settings' } },
   { path: '*', element: page(() => import('@/pages/NotFoundPage')), handle: { title: 'Not found' } },
 ]
